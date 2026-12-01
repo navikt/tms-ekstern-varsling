@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   deploy:
-    uses: navikt/tms-backend-deploy/.github/workflows/reusable-deploy-revision.yml@main
+    uses: navikt/tms-backend-deploy/.github/workflows/reusable-deploy-revision.yaml@main
     with:
       commit: ${{ github.event.client_payload.commit }}
       clusters: ${{ toJSON(github.event.client_payload.clusters) }}

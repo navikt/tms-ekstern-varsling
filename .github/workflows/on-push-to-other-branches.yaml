@@ -9,11 +9,11 @@ on:
     paths-ignore:
       - .github/workflows/**
       - README.md
-      - .github/dependabot.yml
+      - .github/dependabot.yaml
 
 permissions:
   contents: read
 
 jobs:
   build-branch:
-    uses: navikt/tms-backend-deploy/.github/workflows/reusable-build-and-test.yml@main
+    uses: navikt/tms-backend-deploy/.github/workflows/reusable-build-and-test.yaml@main

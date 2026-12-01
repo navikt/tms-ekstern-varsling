@@ -1,8 +1,8 @@
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 
 plugins {
-    alias(adminLib.plugins.kotlin)
-    alias(adminLib.plugins.tms.jarBundling)
+    alias(managed.plugins.kotlin)
+    alias(managed.plugins.tms.jarBundling)
     application
 }
 
@@ -27,46 +27,44 @@ repositories {
 }
 
 dependencies {
-    runtimeOnly(libs.ktor.server.auth.jwt)
-
-    runtimeOnly(adminLib.kotlinLogging)
-    runtimeOnly(adminLib.ktor.server.core)
-    runtimeOnly(adminLib.ktor.server.statusPages)
-    runtimeOnly(adminLib.ktor.server.auth)
-    runtimeOnly(adminLib.ktor.client.contentNegotiation)
-    runtimeOnly(adminLib.ktor.serialization.jackson)
+    runtimeOnly(managed.kotlinLogging)
+    runtimeOnly(managed.ktor.server.core)
+    runtimeOnly(managed.ktor.server.statusPages)
+    runtimeOnly(managed.ktor.server.auth)
+    runtimeOnly(managed.ktor.client.contentNegotiation)
+    runtimeOnly(managed.ktor.serialization.jackson)
 
     implementation(libs.avroSerializer)
     implementation(libs.doknotifikasjonAvro)
 
-    implementation(adminLib.flyway.core)
-    implementation(adminLib.flyway.postgres)
-    implementation(adminLib.hikariCp)
-    implementation(adminLib.jackson.datatypeJsr310)
-    implementation(adminLib.kafka.clients)
-    implementation(adminLib.kotliQuery)
-    implementation(adminLib.ktor.server.netty)
-    implementation(adminLib.ktor.server.html)
-    implementation(adminLib.ktor.client.apache5)
-    implementation(adminLib.logback.encoder)
-    implementation(adminLib.postgresql)
-    implementation(adminLib.tms.commonLib.utils)
-    implementation(adminLib.tms.commonLib.kubernetes)
-    implementation(adminLib.tms.commonLib.observability)
-    implementation(adminLib.tms.commonLib.postgres)
-    implementation(adminLib.tms.commonLib.teamLogger)
-    implementation(adminLib.tms.kafka.application)
-    implementation(adminLib.tms.kafka.producerUtils)
-    implementation(adminLib.prometheus.metric.core)
-    implementation(adminLib.jackson.moduleKotlin)
+    implementation(managed.flyway.core)
+    implementation(managed.flyway.postgres)
+    implementation(managed.hikariCp)
+    implementation(managed.jackson.datatypeJsr310)
+    implementation(managed.kafka.clients)
+    implementation(managed.kotliQuery)
+    implementation(managed.ktor.server.netty)
+    implementation(managed.ktor.server.html)
+    implementation(managed.ktor.client.apache5)
+    implementation(managed.logback.encoder)
+    implementation(managed.postgresql)
+    implementation(managed.tms.commonLib.utils)
+    implementation(managed.tms.commonLib.kubernetes)
+    implementation(managed.tms.commonLib.observability)
+    implementation(managed.tms.commonLib.postgres)
+    implementation(managed.tms.commonLib.teamLogger)
+    implementation(managed.tms.kafka.application)
+    implementation(managed.tms.kafka.producerUtils)
+    implementation(managed.prometheus.metricsCore)
+    implementation(managed.jackson.moduleKotlin)
 
-    testImplementation(adminLib.junit.launcher)
-    testImplementation(adminLib.junit.api)
-    testImplementation(adminLib.junit.engine)
-    testImplementation(adminLib.mockk)
-    testImplementation(adminLib.testContainers.postgresql)
-    testImplementation(adminLib.kotest.runner)
-    testImplementation(adminLib.kotest.assertion)
+    testImplementation(managed.junit.launcher)
+    testImplementation(managed.junit.api)
+    testImplementation(managed.junit.engine)
+    testImplementation(managed.mockk)
+    testImplementation(managed.testContainers.postgresql)
+    testImplementation(managed.kotest.runner)
+    testImplementation(managed.kotest.assertion)
 }
 
 application {
