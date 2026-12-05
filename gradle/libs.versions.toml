@@ -1,6 +1,6 @@
 [versions]
 
-doknotSchema = "1.1.6"
+doknotSchema = "2.0.0"
 avroSerializer = "6.2.1"
 
 [libraries]
