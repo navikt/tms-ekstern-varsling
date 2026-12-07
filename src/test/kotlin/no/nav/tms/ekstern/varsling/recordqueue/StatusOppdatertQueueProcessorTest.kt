@@ -10,7 +10,10 @@ import io.mockk.mockk
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import no.nav.doknotifikasjon.schemas.Doknotifikasjon
+import no.nav.doknotifikasjon.schemas.DoknotifikasjonStopp
 import no.nav.tms.common.kubernetes.PodLeaderElection
+import no.nav.tms.ekstern.varsling.AvroAllowlist
 import no.nav.tms.ekstern.varsling.setup.LocalPostgresDatabase
 import org.apache.kafka.clients.producer.MockProducer
 import org.apache.kafka.clients.producer.Producer
@@ -37,6 +40,13 @@ class StatusOppdatertQueueProcessorTest {
         mockProducer.sendException = null
         mockProducer.flushException = null
         LocalPostgresDatabase.resetInstance()
+    }
+
+    @Test
+    fun `DoknotifikasjonStopp-schema er godtatt av avro`() {
+        initProcessor(0) // Trigg initialisering av allowList
+
+        AvroAllowlist.isAllowed(DoknotifikasjonStopp::class)
     }
 
     @Test

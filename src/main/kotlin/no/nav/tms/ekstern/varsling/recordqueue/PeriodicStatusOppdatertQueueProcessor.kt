@@ -6,6 +6,7 @@ import io.prometheus.metrics.core.metrics.Gauge
 import no.nav.tms.common.kubernetes.PodLeaderElection
 import no.nav.tms.common.logging.TeamLogs
 import no.nav.tms.common.util.scheduling.PeriodicJob
+import no.nav.tms.ekstern.varsling.AvroAllowlist
 import no.nav.tms.kafka.application.AppHealth
 import no.nav.tms.kafka.producer.ProducerSendUtils.batched
 import no.nav.tms.kafka.producer.RetriableSendException
@@ -30,6 +31,10 @@ class PeriodicStatusOppdatertQueueProcessor(
         if (leaderElection.isLeader()) {
             processQueue()
         }
+    }
+
+    init {
+        AvroAllowlist.init()
     }
 
     private fun processQueue() {
