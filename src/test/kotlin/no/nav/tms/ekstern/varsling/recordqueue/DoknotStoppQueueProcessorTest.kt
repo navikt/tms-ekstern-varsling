@@ -48,7 +48,7 @@ class DoknotStoppQueueProcessorTest {
     fun `Doknotifikasjon-schema er godtatt av avro`() {
         initProcessor(0) // Trigg initialisering av allowList
 
-        AvroAllowlist.isAllowed(Doknotifikasjon::class)
+        AvroAllowlist.isAllowed(Doknotifikasjon::class) shouldBe true
     }
 
     @Test
