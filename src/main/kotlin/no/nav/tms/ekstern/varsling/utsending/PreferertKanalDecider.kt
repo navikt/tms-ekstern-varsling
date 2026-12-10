@@ -48,7 +48,7 @@ class PreferertKanalDecider(
     }
 
     private fun prioritertKanal(): Kanal {
-        val now = LocalTimeHelper.nowAt(timezone)
+        val now = LocalTimeHelper.localTimeAt(timezone)
 
         val willSendSmsImmediately = now.isAfter(smsUtsendingStart) && now.isBefore(smsUtsendingEnd)
 

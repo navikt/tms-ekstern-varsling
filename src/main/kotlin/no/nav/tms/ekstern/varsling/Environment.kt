@@ -13,9 +13,13 @@ data class Environment(
     val doknotStoppTopic: String = getEnvVar("DOKNOTIFIKASJON_STOP_TOPIC"),
     val groupId: String = getEnvVar("KAFKA_GROUP_ID"),
     val enableBatch: Boolean = getEnvVarAsBoolean("ENABLE_BATCH"),
-    val smsSendingsStart: LocalTime = getEnvVar("SMS_SENDING_START").let(LocalTime::parse),
-    val smsSendingsEnd: LocalTime = getEnvVar("SMS_SENDING_END").let(LocalTime::parse),
-    val smsTimezone: ZoneId = getEnvVar("SMS_TIMEZONE").let(ZoneId::of),
+    val varslingTidssone: ZoneId = getEnvVar("VARSLING_TIDSSONE").let(ZoneId::of),
+    val smsSendingStart: LocalTime = getEnvVar("SMS_SENDING_START").let(LocalTime::parse),
+    val smsSendingEnd: LocalTime = getEnvVar("SMS_SENDING_END").let(LocalTime::parse),
     val archivingThresholdOpprettet: Long = getEnvVarAsLong("ARCHIVING_THRESHOLD_OPPRETTET"),
-    val archivingThresholdFerdigstilt: Long = getEnvVarAsLong("ARCHIVING_THRESHOLD_FERDIGSTILT")
+    val archivingThresholdFerdigstilt: Long = getEnvVarAsLong("ARCHIVING_THRESHOLD_FERDIGSTILT"),
+    val batchDelayMinutes: Long = getEnvVarAsLong("BATCH_DELAY_MINUTES"),
+    val varselSendingStart: LocalTime = getEnvVar("VARSEL_SENDING_START").let(LocalTime::parse),
+    val varselSendingSlutt: LocalTime = getEnvVar("VARSEL_SENDING_END").let(LocalTime::parse),
+    val utsendingMarginMinutes: Long = getEnvVarAsLong("UTSENDING_MARGIN_MINUTES")
 )

@@ -7,6 +7,7 @@ import java.time.temporal.ChronoUnit
 
 object ZonedDateTimeHelper {
     fun nowAtUtc(): ZonedDateTime = ZonedDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MILLIS)
+    fun nowAt(timezone: ZoneId): ZonedDateTime = ZonedDateTime.now(timezone).truncatedTo(ChronoUnit.MILLIS)
 
     fun JsonNode.asZonedDateTime(): ZonedDateTime {
         return parseZonedDateTimeDefaultUtc(asText())
@@ -31,5 +32,5 @@ object ZonedDateTimeHelper {
 }
 
 object LocalTimeHelper {
-    fun nowAt(timezone: ZoneId) = LocalTime.now(timezone).truncatedTo(ChronoUnit.MILLIS)
+    fun localTimeAt(timezone: ZoneId) = LocalTime.now(timezone).truncatedTo(ChronoUnit.MILLIS)
 }

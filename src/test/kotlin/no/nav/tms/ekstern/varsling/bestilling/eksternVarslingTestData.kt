@@ -36,7 +36,7 @@ fun createVarsel(
 
 
 fun varselOpprettetEvent(
-    id: String,
+    varselId: String,
     ident: String,
     type: String = "oppgave",
     prefererteKanaler: List<Kanal> = listOf(Kanal.SMS),
@@ -49,7 +49,7 @@ fun varselOpprettetEvent(
 ) = """
     {
         "type": "$type",
-        "varselId": "$id",
+        "varselId": "$varselId",
         "ident": "$ident",
         "innhold": {
         "tekst": "Dummy tekst",

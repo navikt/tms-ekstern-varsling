@@ -373,7 +373,7 @@ class PeriodicVarselSenderTest {
 
         mockkObject(LocalTimeHelper)
 
-        every { LocalTimeHelper.nowAt(any()) } returns LocalTime.parse("13:00:00")
+        every { LocalTimeHelper.localTimeAt(any()) } returns LocalTime.parse("13:00:00")
 
         val sendSmsDuringDaytime = PreferertKanalDecider(smsStart, smsEnd, ZoneId.of("Europe/Oslo"))
 
@@ -405,7 +405,7 @@ class PeriodicVarselSenderTest {
 
         mockkObject(LocalTimeHelper)
 
-        every { LocalTimeHelper.nowAt(any()) } returns LocalTime.parse("01:00:00")
+        every { LocalTimeHelper.localTimeAt(any()) } returns LocalTime.parse("01:00:00")
 
         val sendSmsDuringDaytime = PreferertKanalDecider(smsStart, smsEnd, ZoneId.of("Europe/Oslo"))
 
@@ -442,7 +442,7 @@ class PeriodicVarselSenderTest {
 
         mockkObject(LocalTimeHelper)
 
-        every { LocalTimeHelper.nowAt(any()) } returns LocalTime.parse("13:00:00")
+        every { LocalTimeHelper.localTimeAt(any()) } returns LocalTime.parse("13:00:00")
 
         val sendSmsDuringDaytime = PreferertKanalDecider(smsStart, smsEnd, ZoneId.of("Europe/Oslo"))
         val periodicVarselSender = PeriodicVarselSender(
@@ -476,7 +476,7 @@ class PeriodicVarselSenderTest {
 
         mockkObject(LocalTimeHelper)
 
-        every { LocalTimeHelper.nowAt(any()) } returns LocalTime.parse("01:00:00")
+        every { LocalTimeHelper.localTimeAt(any()) } returns LocalTime.parse("01:00:00")
 
         val sendSmsDuringDaytime = PreferertKanalDecider(smsStart, smsEnd, ZoneId.of("Europe/Oslo"))
 

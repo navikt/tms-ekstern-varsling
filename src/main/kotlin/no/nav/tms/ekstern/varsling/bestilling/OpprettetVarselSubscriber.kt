@@ -20,7 +20,7 @@ import java.util.*
 class OpprettetVarselSubscriber(
     private val repository: EksternVarslingBestillingRepository,
     private val statusProducer: EksternVarslingOppdatertProducer,
-    private val enableBatch: Boolean,
+    private val utsendingsTidspunktDecider: UtsendingsTidspunktDecider,
     private val batchMargin: Duration = Duration.ofMinutes(1)
 ) : Subscriber() {
 
@@ -29,8 +29,10 @@ class OpprettetVarselSubscriber(
 
     override fun subscribe() = Subscription.forEvent("opprettet")
         .withFields("type", "varselId", "ident", "eksternVarslingBestilling", "opprettet", "produsent")
+        .withOptionalFields("brukerinitiert")
 
     override suspend fun receive(jsonMessage: JsonMessage) {
+
         val produsent = Produsent(
             cluster = jsonMessage["produsent"]["cluster"].asText(),
             namespace = jsonMessage["produsent"]["namespace"].asText(),
@@ -47,6 +49,7 @@ class OpprettetVarselSubscriber(
             smsVarslingstekst = jsonMessage["eksternVarslingBestilling"]["smsVarslingstekst"].asTextOrNull(),
             epostVarslingstittel = jsonMessage["eksternVarslingBestilling"]["epostVarslingstittel"].asTextOrNull(),
             epostVarslingstekst = jsonMessage["eksternVarslingBestilling"]["epostVarslingstekst"].asTextOrNull(),
+            brukerinitiert = jsonMessage["eksternVarslingBestilling"]["brukerinitiert"].asBooleanOrNull(),
             produsent = produsent,
             opprettet = jsonMessage["opprettet"].asZonedDateTime(),
             aktiv = true
@@ -59,8 +62,7 @@ class OpprettetVarselSubscriber(
             throw DuplicateVarselException()
         }
 
-        val sendingsId = findPendingBatch(jsonMessage)
-            ?.also { addToPendingBatch(varsel, it) }
+        val sendingsId = addToBatchIfPossible(varsel, jsonMessage)
             ?: createNewEksternVarsling(varsel, jsonMessage)
 
         EksternStatusOppdatering(
@@ -96,32 +98,54 @@ class OpprettetVarselSubscriber(
         return repository.varselExists(varsel.varselId)
     }
 
-    private fun addToPendingBatch(varsel: Varsel, sendingsId: String) {
-        log.info { "Legger til varsel i eksisterende varsling" }
-        repository.addVarsel(
-            sendingsId = sendingsId,
-            varsel = varsel
+    private fun addToBatchIfPossible(varsel: Varsel, jsonMessage: JsonMessage): String? {
+
+        // Frem til nå har det vært mulig å sette utsettSendingTil og kanBatches samtidig
+        // I fremtiden skal dette stoppes før sending, slik at en kun trenger å sjekke kanBatches
+        val utsettSendingSatt = jsonMessage["eksternVarslingBestilling"]["utsettSendingTil"].isDefined()
+        val brukerinitiert = jsonMessage["eksternVarslingBestilling"]["brukerinitiert"].asBooleanOrNull() ?: false
+
+        if (utsettSendingSatt || brukerinitiert) { // Utsatt sending og brukerinitiert tar presedens
+            return null
+        } else if (!jsonMessage["eksternVarslingBestilling"]["kanBatches"].asBoolean()) {
+            return null
+        }
+
+        val sendingsId = repository.findExistingBatch(
+            ident = jsonMessage["ident"].asText(),
+            utsendingEtter = nowAtUtc() + batchMargin
         )
+
+        return if (sendingsId != null) {
+            log.info { "Legger til varsel i eksisterende varsling" }
+            repository.addVarsel(
+                sendingsId = sendingsId,
+                varsel = varsel
+            )
+
+            sendingsId
+        } else {
+            null
+        }
     }
 
     private fun createNewEksternVarsling(varsel: Varsel, jsonMessage: JsonMessage): String {
-        val kanBatches = if (enableBatch) {
-            jsonMessage["eksternVarslingBestilling"]["kanBatches"].asBooleanOrNull() ?: false
-        } else {
-            false
-        }
-
         val utsettSendingTil = jsonMessage["eksternVarslingBestilling"]["utsettSendingTil"].asTextOrNull()?.let { ZonedDateTime.parse(it) }
+        val brukerinitiert = jsonMessage["eksternVarslingBestilling"]["brukerinitiert"].asBooleanOrNull() ?: false
 
-        val (erBatch, utsending) = if (utsettSendingTil != null) {
-            false to utsettSendingTil
-        } else if (kanBatches){
-            true to nowAtUtc().plusHours(1)
+        val kanBatches = if (utsettSendingTil != null || brukerinitiert) {
+            false
         } else {
-            false to null
+            jsonMessage["eksternVarslingBestilling"]["kanBatches"].asBoolean()
         }
 
-        val sendingsId = if (erBatch) {
+        val utsending = utsendingsTidspunktDecider.decideUtsendingsTidspunkt(
+            brukerinitiert = brukerinitiert,
+            kanBatches = kanBatches,
+            utsendingsforslag = utsettSendingTil
+        )
+
+        val sendingsId = if (kanBatches) {
             UUID.randomUUID().toString()
         } else {
             varsel.varselId
@@ -130,7 +154,7 @@ class OpprettetVarselSubscriber(
         val eksternVarsling = EksternVarsling(
             sendingsId = sendingsId,
             ident = jsonMessage["ident"].asText(),
-            erBatch = erBatch,
+            erBatch = kanBatches,
             erUtsattVarsel = utsettSendingTil != null,
             varsler = listOf(varsel),
             utsending = utsending,
@@ -145,25 +169,6 @@ class OpprettetVarselSubscriber(
         repository.insertEksternVarsling(eksternVarsling)
 
         return sendingsId
-    }
-
-    private fun findPendingBatch(jsonMessage: JsonMessage): String? {
-        val kanBatches = if (enableBatch) {
-            jsonMessage["eksternVarslingBestilling"]["kanBatches"].asBooleanOrNull() ?: false
-        } else {
-            false
-        }
-
-        val utsettSendingTil = jsonMessage["eksternVarslingBestilling"]["utsettSendingTil"].asTextOrNull()?.let { ZonedDateTime.parse(it) }
-
-        return if (kanBatches && utsettSendingTil == null) {
-            repository.findExistingBatch(
-                ident = jsonMessage["ident"].asText(),
-                utsendingEtter = nowAtUtc() + batchMargin
-            )
-        } else {
-            null
-        }
     }
 
     private fun parseVarseltype(type: String): Varseltype {
@@ -185,6 +190,10 @@ class OpprettetVarselSubscriber(
         } else {
             asBoolean()
         }
+    }
+
+    private fun JsonNode?.isDefined(): Boolean {
+        return (this != null && !isNull)
     }
 }
 

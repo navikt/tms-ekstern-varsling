@@ -3,8 +3,6 @@ package no.nav.tms.ekstern.varsling
 import io.confluent.kafka.serializers.KafkaAvroSerializer
 import io.confluent.kafka.serializers.KafkaAvroSerializerConfig
 import kotlinx.coroutines.runBlocking
-import no.nav.doknotifikasjon.schemas.Doknotifikasjon
-import no.nav.doknotifikasjon.schemas.DoknotifikasjonStopp
 import no.nav.tms.common.kubernetes.PodLeaderElection
 import no.nav.tms.common.postgres.Postgres
 import no.nav.tms.common.util.config.StringEnvVar.getEnvVar
@@ -13,6 +11,7 @@ import no.nav.tms.ekstern.varsling.arkiv.PeriodicArchiver
 import no.nav.tms.ekstern.varsling.bestilling.EksternVarslingBestillingRepository
 import no.nav.tms.ekstern.varsling.bestilling.InaktivertVarselSubscriber
 import no.nav.tms.ekstern.varsling.bestilling.OpprettetVarselSubscriber
+import no.nav.tms.ekstern.varsling.bestilling.UtsendingsTidspunktDecider
 import no.nav.tms.ekstern.varsling.recordqueue.DoknotStopQueueRepository
 import no.nav.tms.ekstern.varsling.recordqueue.PeriodicDoknotStoppQueueProcessor
 import no.nav.tms.ekstern.varsling.recordqueue.PeriodicStatusOppdatertQueueProcessor
@@ -27,11 +26,8 @@ import no.nav.tms.ekstern.varsling.utsending.PreferertKanalDecider
 import no.nav.tms.kafka.application.Domain
 import no.nav.tms.kafka.application.KafkaApplication
 import no.nav.tms.kafka.producer.KafkaProducerBuilder
-import org.apache.avro.specific.SpecificRecord
-import org.apache.avro.util.ClassSecurityValidator
 import org.apache.kafka.common.serialization.StringSerializer
 import org.flywaydb.core.Flyway
-import kotlin.reflect.KClass
 
 
 fun main() {
@@ -44,9 +40,9 @@ fun main() {
     val statusOppdatertQueueRepository = StatusOppdatertQueueRepository(database)
 
     val kanalDecider = PreferertKanalDecider(
-        environment.smsSendingsStart,
-        environment.smsSendingsEnd,
-        environment.smsTimezone
+        environment.smsSendingStart,
+        environment.smsSendingEnd,
+        environment.varslingTidssone
     )
 
     val statusOppdatertProducer = EksternVarslingOppdatertProducer(
@@ -90,13 +86,25 @@ fun main() {
         leaderElection = leaderElection,
     )
 
+    val utsendingsTidspunktDecider = UtsendingsTidspunktDecider(
+        utsendingStart = environment.varselSendingStart,
+        utsendingSlutt = environment.varselSendingSlutt,
+        timezone = environment.varslingTidssone,
+        utsendingsmarginMinutes = environment.utsendingMarginMinutes,
+        batchDelayMinutes = environment.batchDelayMinutes
+    )
+
     KafkaApplication.build {
         kafkaConfig {
             groupId = environment.groupId
             readTopics(environment.varseltopic)
         }
         subscribers(
-            OpprettetVarselSubscriber(eksternVarselRepository, statusOppdatertProducer, environment.enableBatch),
+            OpprettetVarselSubscriber(
+                repository = eksternVarselRepository,
+                statusProducer = statusOppdatertProducer,
+                utsendingsTidspunktDecider = utsendingsTidspunktDecider
+            ),
             InaktivertVarselSubscriber(
                 eksternVarselRepository,
                 doknotStopQueueRepository

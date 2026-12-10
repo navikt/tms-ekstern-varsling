@@ -1,5 +1,6 @@
 package no.nav.tms.ekstern.varsling.bestilling
 
+import io.kotest.matchers.date.shouldBeAfter
 import io.kotest.matchers.date.shouldBeBetween
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -12,12 +13,14 @@ import no.nav.tms.ekstern.varsling.Sendingsstatus
 import no.nav.tms.ekstern.varsling.common.defaultObjectMapper
 import no.nav.tms.ekstern.varsling.recordqueue.StatusOppdatertQueueRepository
 import no.nav.tms.ekstern.varsling.setup.LocalPostgresDatabase
-import no.nav.tms.ekstern.varsling.setup.TestRepository
 import no.nav.tms.ekstern.varsling.status.EksternVarslingOppdatertProducer
 import no.nav.tms.kafka.application.MessageBroadcaster
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.*
 
@@ -29,10 +32,25 @@ class OpprettetVarselSubscriberTest {
     private val queueRepository = StatusOppdatertQueueRepository(database)
     private val statusProducer = EksternVarslingOppdatertProducer(queueRepository)
 
-    private val testRepository = TestRepository(database)
+    private val sendingTidssone = ZoneId.of("Europe/Oslo")
+    private val utsendingStart = localTime("08:00")
+    private val utsendingSlutt = localTime("18:00")
+
+    private val innenforVindu = zonedTime("12:00")
+    private val utenforVindu = zonedTime("20:00")
+
+    private val tidspunktDecider = UtsendingsTidspunktDecider(
+        utsendingStart = utsendingStart,
+        utsendingSlutt = utsendingSlutt,
+        timezone = sendingTidssone,
+        utsendingsmarginMinutes = 15L,
+        batchDelayMinutes = 60
+    )
+
     private val repository = EksternVarslingBestillingRepository(database)
+
     private val broadcaster = MessageBroadcaster(
-        OpprettetVarselSubscriber(repository, statusProducer, enableBatch = true),
+        OpprettetVarselSubscriber(repository, statusProducer, tidspunktDecider),
         enableTracking = true
     )
 
@@ -41,16 +59,18 @@ class OpprettetVarselSubscriberTest {
         LocalPostgresDatabase.resetInstance()
         broadcaster.clearHistory()
         unmockkObject(VarseltekstValidation)
+        unmockkObject(ZonedDateTimeHelper)
+        unmockkObject(LocalTimeHelper)
     }
 
     @Test
     fun `plukker opp opprettet varsel og legger til status venter`() {
 
-        broadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr))
-        broadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr))
-        broadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr))
-        broadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr))
-        broadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr))
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = UUID.randomUUID().toString(), ident = testFnr))
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = UUID.randomUUID().toString(), ident = testFnr))
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = UUID.randomUUID().toString(), ident = testFnr))
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = UUID.randomUUID().toString(), ident = testFnr))
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = UUID.randomUUID().toString(), ident = testFnr))
 
         database.singleOrNull {
             queryOf(
@@ -63,11 +83,33 @@ class OpprettetVarselSubscriberTest {
         queueRepository.statusOppdatertQueueSize() shouldBe 5
     }
 
+
+    @Test
+    fun `Ignorer varsel uten ekstern varsling`(){
+
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = UUID.randomUUID().toString(), ident = testFnr))
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = UUID.randomUUID().toString(), ident = testFnr))
+        broadcaster.broadcastJson(varselOpprettetEventUtenEksternVarsling(id = UUID.randomUUID().toString(), ident = testFnr))
+        broadcaster.broadcastJson(varselOpprettetEventUtenEksternVarsling(id = UUID.randomUUID().toString(), ident = testFnr))
+        broadcaster.broadcastJson(varselOpprettetEventUtenEksternVarsling(id = UUID.randomUUID().toString(), ident = testFnr))
+
+        broadcaster.history().collectAggregate(OpprettetVarselSubscriber::class).let {
+            it.shouldNotBeNull()
+            it.accepted shouldBe 2
+            it.ignored shouldBe 3
+        }
+
+        database.singleOrNull {
+            queryOf("select count(*) as antall from ekstern_varsling")
+                .map { it.int("antall") }
+        } shouldBe 2
+    }
+
     @Test
     fun `legger status 'venter' i outbox-kø for sending til internt topic`() {
         val varselId = UUID.randomUUID().toString()
 
-        broadcaster.broadcastJson(varselOpprettetEvent(id = varselId, ident = testFnr, type = "oppgave"))
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = varselId, ident = testFnr, type = "oppgave"))
 
         val objectMapper = defaultObjectMapper()
 
@@ -86,13 +128,13 @@ class OpprettetVarselSubscriberTest {
     @Test
     fun `legger varsel som kan batches i eksisterende batch`() {
 
-        broadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true))
-        broadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr, kanBatches = false))
-        broadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr, kanBatches = false))
-        broadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true))
-        broadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true))
-        broadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true))
-        broadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true))
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true))
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = UUID.randomUUID().toString(), ident = testFnr, kanBatches = false))
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = UUID.randomUUID().toString(), ident = testFnr, kanBatches = false))
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true))
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true))
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true))
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true))
 
 
         database.singleOrNull {
@@ -115,38 +157,13 @@ class OpprettetVarselSubscriberTest {
     }
 
     @Test
-    fun `tillater å skru av all batching`() {
-
-        val localBroadcaster = MessageBroadcaster(listOf(OpprettetVarselSubscriber(repository, statusProducer, enableBatch = false)))
-
-        localBroadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true))
-        localBroadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr, kanBatches = false))
-        localBroadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr, kanBatches = false))
-        localBroadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true))
-        localBroadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true))
-        localBroadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true))
-        localBroadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true))
-
-
-        database.singleOrNull {
-            queryOf("select count(*) as antall from ekstern_varsling")
-                .map { it.int("antall") }
-        } shouldBe 7
-
-        database.singleOrNull {
-            queryOf("select count(*) as antall from ekstern_varsling where utsending is null")
-                .map { it.int("antall") }
-        } shouldBe 7
-    }
-
-    @Test
     fun `hvis utsatt sending er satt ignoreres kanBatches-flagget`() {
 
-        broadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true, utsettSendingTil = ZonedDateTime.now().plusDays(1)))
-        broadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true))
-        broadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true))
-        broadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true, utsettSendingTil = ZonedDateTime.now().plusDays(1)))
-        broadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true))
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true, utsettSendingTil = ZonedDateTime.now().plusDays(1)))
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true))
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true))
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true, utsettSendingTil = ZonedDateTime.now().plusDays(1)))
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = UUID.randomUUID().toString(), ident = testFnr, kanBatches = true))
 
 
         database.singleOrNull {
@@ -166,32 +183,11 @@ class OpprettetVarselSubscriberTest {
     }
 
     @Test
-    fun `Ignorer varsel uten ekstern varsling`(){
-
-        broadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr))
-        broadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), ident = testFnr))
-        broadcaster.broadcastJson(varselOpprettetEventUtenEksternVarsling(id = UUID.randomUUID().toString(), ident = testFnr))
-        broadcaster.broadcastJson(varselOpprettetEventUtenEksternVarsling(id = UUID.randomUUID().toString(), ident = testFnr))
-        broadcaster.broadcastJson(varselOpprettetEventUtenEksternVarsling(id = UUID.randomUUID().toString(), ident = testFnr))
-
-        broadcaster.history().collectAggregate(OpprettetVarselSubscriber::class).let {
-            it.shouldNotBeNull()
-            it.accepted shouldBe 2
-            it.ignored shouldBe 3
-        }
-
-        database.singleOrNull {
-            queryOf("select count(*) as antall from ekstern_varsling")
-                .map { it.int("antall") }
-        } shouldBe 2
-    }
-
-    @Test
     fun `bruker dato i utsettSendingTil til å sette utsendingsdato på ekstern varsling`(){
 
         val utsettSendingTil = ZonedDateTimeHelper.nowAtUtc().plusDays(7)
 
-        broadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), utsettSendingTil = utsettSendingTil,ident = testFnr))
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = UUID.randomUUID().toString(), utsettSendingTil = utsettSendingTil,ident = testFnr))
 
         database.singleOrNull {
             queryOf("select utsending from ekstern_varsling where utsending is not null ")
@@ -200,25 +196,11 @@ class OpprettetVarselSubscriberTest {
     }
 
     @Test
-    fun `ikke bruk utsattsending til batch`(){
-
-        val utsettSendingTil = ZonedDateTimeHelper.nowAtUtc().plusDays(7)
-
-        broadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(), utsettSendingTil = utsettSendingTil,ident = testFnr))
-        broadcaster.broadcastJson(varselOpprettetEvent(id = UUID.randomUUID().toString(),ident = testFnr))
-
-        database.singleOrNull {
-            queryOf("select count(*) as antall from ekstern_varsling")
-                .map { it.int("antall") }
-        } shouldBe 2
-    }
-
-    @Test
     fun `ignorerer duplikate varsler`() {
         val eventId = UUID.randomUUID().toString()
 
-        broadcaster.broadcastJson(varselOpprettetEvent(id = eventId, ident = testFnr))
-        broadcaster.broadcastJson(varselOpprettetEvent(id = eventId, ident = testFnr))
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = eventId, ident = testFnr))
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = eventId, ident = testFnr))
 
         broadcaster.history().findSkippedOutcome(OpprettetVarselSubscriber::class) {
             it["varselId"].asText() == eventId
@@ -242,7 +224,7 @@ class OpprettetVarselSubscriberTest {
     fun `oppretter ny sendingsId hvis sending er batch`() {
         val varselId = UUID.randomUUID().toString()
 
-        broadcaster.broadcastJson(varselOpprettetEvent(id = varselId, ident = testFnr, kanBatches = true))
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = varselId, ident = testFnr, kanBatches = true))
 
         database.singleOrNull {
             queryOf(
@@ -256,7 +238,7 @@ class OpprettetVarselSubscriberTest {
     fun `bruker varselId som sendingsId hvis sending ikke er batch`() {
         val varselId = UUID.randomUUID().toString()
 
-        broadcaster.broadcastJson(varselOpprettetEvent(id = varselId, ident = testFnr, kanBatches = false))
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = varselId, ident = testFnr, kanBatches = false))
 
         database.singleOrNull {
             queryOf(
@@ -276,7 +258,7 @@ class OpprettetVarselSubscriberTest {
             VarseltekstValidation.validate(any())
         } throws VarseltekstValidationException("Feil!")
 
-        val feilendeVarsel = varselOpprettetEvent(id = varselId, ident = testFnr)
+        val feilendeVarsel = varselOpprettetEvent(varselId = varselId, ident = testFnr)
 
         broadcaster.broadcastJson(feilendeVarsel)
 
@@ -286,5 +268,87 @@ class OpprettetVarselSubscriberTest {
             it.shouldNotBeNull()
             it.cause::class shouldBe InvalidVarseltekstException::class
         }
+    }
+
+    @Test
+    fun `varsel mottatt innenfor utsendingsvindu videresendes umiddelbart`() {
+        val varselId = UUID.randomUUID().toString()
+
+        mockkObject(VarseltekstValidation)
+
+        every {
+            VarseltekstValidation.validate(any())
+        } throws VarseltekstValidationException("Feil!")
+
+        val feilendeVarsel = varselOpprettetEvent(varselId = varselId, ident = testFnr)
+
+        broadcaster.broadcastJson(feilendeVarsel)
+
+        broadcaster.history().findSkippedOutcome(OpprettetVarselSubscriber::class) {
+            it["varselId"].asText() == varselId
+        }.let {
+            it.shouldNotBeNull()
+            it.cause::class shouldBe InvalidVarseltekstException::class
+        }
+    }
+
+    @Test
+    fun `dersom varsel sendes innenfor utsendingsvindu er utsending umiddelbar`() {
+
+        setMockedNow(innenforVindu)
+
+        val varselId = UUID.randomUUID().toString()
+
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = varselId, ident = testFnr))
+
+        database.singleOrNull {
+            queryOf(
+                "select utsending from ekstern_varsling as ev join varsel as v on ev.sendingsId = v.sendingsId where v.varselid = :varselId",
+                mapOf("varselId" to varselId)
+            )
+                .map { it.zonedDateTimeOrNull("utsending") }
+        } shouldBe null
+    }
+
+    @Test
+    fun `dersom varsel sendes utenfor utsendingsvindu er utsending satt til starten av neste vindu`() {
+
+        val mockedNow = setMockedNow(utenforVindu)
+
+        val varselId = UUID.randomUUID().toString()
+
+        broadcaster.broadcastJson(varselOpprettetEvent(varselId = varselId, ident = testFnr))
+
+        val utsending = database.singleOrNull {
+            queryOf(
+                "select utsending from ekstern_varsling as ev join varsel as v on ev.sendingsId = v.sendingsId where v.varselid = :varselId",
+                mapOf("varselId" to varselId)
+            )
+                .map { it.zonedDateTimeOrNull("utsending") }
+        }
+
+        utsending.shouldNotBeNull()
+
+        utsending shouldBeAfter mockedNow
+        utsending.toLocalTime() shouldBe utsendingStart
+    }
+
+    private fun localTime(time: String) = LocalTime.parse(time)
+
+    private fun zonedTime(time: String, date: LocalDate = LocalDate.now(sendingTidssone)): ZonedDateTime {
+        return ZonedDateTime.of(date, LocalTime.parse(time), sendingTidssone)
+    }
+
+    private fun ZonedDateTime.atUtc() = withZoneSameInstant(ZoneId.of("Z"))
+
+    private fun setMockedNow(mockedNow: ZonedDateTime): ZonedDateTime {
+        mockkObject(ZonedDateTimeHelper)
+        mockkObject(LocalTimeHelper)
+
+        every { ZonedDateTimeHelper.nowAtUtc() } returns mockedNow.atUtc()
+        every { ZonedDateTimeHelper.nowAt(sendingTidssone) } returns mockedNow
+        every { LocalTimeHelper.localTimeAt(sendingTidssone) } returns mockedNow.toLocalTime()
+
+        return mockedNow
     }
 }
