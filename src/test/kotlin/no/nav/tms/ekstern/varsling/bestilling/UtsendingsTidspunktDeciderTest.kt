@@ -68,7 +68,7 @@ class UtsendingsTidspunktDeciderTest {
             )
 
             utsending.shouldNotBeNull()
-            utsending shouldBe mockedNow.plusDays(1).with(klokkeslettMorgen)
+            utsending shouldBe mockedNow.plusDays(1).with(klokkeslettMorgen).atSendingssone()
         }
 
         @Test
@@ -119,7 +119,7 @@ class UtsendingsTidspunktDeciderTest {
             )
 
             utsending.shouldNotBeNull()
-            utsending shouldBe mockedNow.plusDays(1).with(klokkeslettMorgen)
+            utsending shouldBe mockedNow.plusDays(1).with(klokkeslettMorgen).atSendingssone()
         }
 
         @Test
@@ -193,7 +193,7 @@ class UtsendingsTidspunktDeciderTest {
     @Nested
     inner class `Sendingstidspunkt for varsling med utsatt sending` {
         @Test
-        fun `når ønsket utsending er innenfor utsendingsvindu er utsendingstidspunkt umiddelbart (null)`() {
+        fun `når ønsket utsending er innenfor utsendingsvindu brukes det som endelig utsending `() {
             val decider = decider(
                 utsendingStart = klokkeslettMorgen,
                 utsendingSlutt = klokkeslettEttermiddag
@@ -207,7 +207,7 @@ class UtsendingsTidspunktDeciderTest {
                 utsendingsforslag = onsketUtsending
             )
 
-            utsending shouldBe onsketUtsending
+            utsending shouldBe onsketUtsending.atSendingssone()
         }
 
         @Test
@@ -227,11 +227,11 @@ class UtsendingsTidspunktDeciderTest {
             )
 
             utsending.shouldNotBeNull()
-            utsending shouldBe onsketUtsending.plusDays(1).with(klokkeslettMorgen)
+            utsending shouldBe onsketUtsending.plusDays(1).with(klokkeslettMorgen).atSendingssone()
         }
 
         @Test
-        fun `når ønsket utsending er innenfor marginen nær slutten av tidsvinduet, blir utsending starten av neste vindu`() {
+        fun `når ønsket utsending er innenfor marginen nær slutten av tidsvinduet, blir utsendingstidspunkt starten av neste vindu`() {
             val decider = decider(
                 utsendingStart = klokkeslettMorgen,
                 utsendingSlutt = klokkeslettEttermiddag,
@@ -252,7 +252,7 @@ class UtsendingsTidspunktDeciderTest {
             )
 
             utsending.shouldNotBeNull()
-            utsending shouldBe onsketUtsending.plusDays(1).with(klokkeslettMorgen)
+            utsending shouldBe onsketUtsending.plusDays(1).with(klokkeslettMorgen).atSendingssone()
         }
 
         @Test
@@ -271,19 +271,19 @@ class UtsendingsTidspunktDeciderTest {
                 brukerinitiert = false,
                 kanBatches = false,
                 utsendingsforslag = onsketTidspunktDag
-            ) shouldBe onsketTidspunktDag
+            ) shouldBe onsketTidspunktDag.atSendingssone()
 
             decider.decideUtsendingsTidspunkt(
                 brukerinitiert = false,
                 kanBatches = false,
                 utsendingsforslag = onsketTidspunktKveld
-            ) shouldBe onsketTidspunktKveld
+            ) shouldBe onsketTidspunktKveld.atSendingssone()
 
             decider.decideUtsendingsTidspunkt(
                 brukerinitiert = false,
                 kanBatches = false,
                 utsendingsforslag = onsketTidspunktNatt
-            ) shouldBe onsketTidspunktNatt
+            ) shouldBe onsketTidspunktNatt.atSendingssone()
         }
 
         @Test
@@ -311,10 +311,119 @@ class UtsendingsTidspunktDeciderTest {
         }
     }
 
-//    @Nested
-//    inner class `Sendingstidspunkt for batched varsling` {
-//        TODO
-//    }
+    @Nested
+    inner class `Sendingstidspunkt for batchet varsling` {
+        @Test
+        fun `når beregnet utsending faller innenfor utsendingsvindu brukes det som utsendingstidpunkt`() {
+            val decider = decider(
+                utsendingStart = klokkeslettMorgen,
+                utsendingSlutt = klokkeslettEttermiddag
+            )
+
+            val mockedNow = setMockedNow(tidspunktDag)
+            val utsending = decider.decideUtsendingsTidspunkt(
+                brukerinitiert = false,
+                kanBatches = true,
+                utsendingsforslag = null
+            )
+
+            utsending shouldBe mockedNow.plusMinutes(batchDelay).atSendingssone()
+        }
+
+        @Test
+        fun `når beregnet utsending er utenfor utsendingsvindu er utsendingstidspunkt starten av neste vindu`() {
+            val decider = decider(
+                utsendingStart = klokkeslettMorgen,
+                utsendingSlutt = klokkeslettEttermiddag,
+                utsendingsmarginMinutes = utsendingsMargin
+            )
+
+            val mockedNow = setMockedNow(tidspunktKveld)
+
+            val utsending = decider.decideUtsendingsTidspunkt(
+                brukerinitiert = false,
+                kanBatches = true,
+                utsendingsforslag = null
+            )
+
+            utsending.shouldNotBeNull()
+            utsending shouldBe mockedNow.plusDays(1).with(klokkeslettMorgen).atSendingssone()
+        }
+
+        @Test
+        fun `når beregnet utsending er innenfor marginen nær slutten av tidsvinduet, blir utsending starten av neste vindu`() {
+            val decider = decider(
+                utsendingStart = klokkeslettMorgen,
+                utsendingSlutt = klokkeslettEttermiddag,
+                utsendingsmarginMinutes = utsendingsMargin
+            )
+
+            val minutesBeforeEnd = utsendingsMargin / 2
+
+            val mockedNow = setMockedNow(klokkeslettEttermiddag.minusMinutes(minutesBeforeEnd).toZonedTime())
+
+            val utsending = decider.decideUtsendingsTidspunkt(
+                brukerinitiert = false,
+                kanBatches = true,
+                utsendingsforslag = null
+            )
+
+            utsending.shouldNotBeNull()
+            utsending shouldBe mockedNow.plusDays(1).with(klokkeslettMorgen).atSendingssone()
+        }
+
+        @Test
+        fun `når vi er innenfor utsendingsvinduet, men beregnet utsending faller utenfor, blir endelig utsending slutten av vinduet`() {
+            val decider = decider(
+                utsendingStart = klokkeslettMorgen,
+                utsendingSlutt = klokkeslettEttermiddag,
+                utsendingsmarginMinutes = utsendingsMargin
+            )
+
+            val minutesBeforeEnd = batchDelay / 2
+
+            val mockedNow = setMockedNow(klokkeslettEttermiddag.minusMinutes(minutesBeforeEnd).toZonedTime())
+
+            val utsending = decider.decideUtsendingsTidspunkt(
+                brukerinitiert = false,
+                kanBatches = true,
+                utsendingsforslag = null
+            )
+
+            utsending.shouldNotBeNull()
+            utsending shouldBe mockedNow.with(klokkeslettEttermiddag.minusMinutes(utsendingsMargin)).atSendingssone()
+        }
+
+        @Test
+        fun `når start- og slutt-klokkeslett er det samme regnes alle beregnede utsendinger som innenfor tidsvinduet`() {
+            val decider = decider(
+                utsendingStart = klokkeslettMorgen,
+                utsendingSlutt = klokkeslettMorgen,
+                utsendingsmarginMinutes = 720L
+            )
+
+            setMockedNow(tidspunktDag)
+            decider.decideUtsendingsTidspunkt(
+                brukerinitiert = false,
+                kanBatches = true,
+                utsendingsforslag = null
+            ) shouldBe tidspunktDag.plusMinutes(batchDelay).atSendingssone()
+
+            setMockedNow(tidspunktKveld)
+            decider.decideUtsendingsTidspunkt(
+                brukerinitiert = false,
+                kanBatches = true,
+                utsendingsforslag = null
+            ) shouldBe tidspunktKveld.plusMinutes(batchDelay).atSendingssone()
+
+            setMockedNow(tidspunktNatt)
+            decider.decideUtsendingsTidspunkt(
+                brukerinitiert = false,
+                kanBatches = true,
+                utsendingsforslag = null
+            ) shouldBe tidspunktNatt.plusMinutes(batchDelay).atSendingssone()
+        }
+    }
 
     private fun decider(
         utsendingStart: LocalTime = klokkeslettMorgen,
@@ -325,7 +434,7 @@ class UtsendingsTidspunktDeciderTest {
     ) = UtsendingsTidspunktDecider(
         utsendingStart = utsendingStart,
         utsendingSlutt = utsendingSlutt,
-        timezone = timezone,
+        sendingstidssone = timezone,
         utsendingsmarginMinutes = utsendingsmarginMinutes,
         batchDelayMinutes = batchDelayMinutes
     )
@@ -339,6 +448,7 @@ class UtsendingsTidspunktDeciderTest {
     }
 
     private fun ZonedDateTime.atUtc() = withZoneSameInstant(ZoneId.of("Z"))
+    private fun ZonedDateTime.atSendingssone() = withZoneSameInstant(sendingTidssone)
 
     private fun setMockedNow(mockedNow: ZonedDateTime): ZonedDateTime {
         mockkObject(ZonedDateTimeHelper)

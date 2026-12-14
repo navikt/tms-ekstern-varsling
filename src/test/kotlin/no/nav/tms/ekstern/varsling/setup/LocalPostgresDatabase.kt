@@ -18,6 +18,7 @@ object LocalPostgresDatabase {
         }
     }
 
+
     fun getCleanInstance(): PostgresDatabase {
         resetInstance()
         return database

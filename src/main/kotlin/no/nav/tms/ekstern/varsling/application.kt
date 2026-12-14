@@ -89,7 +89,7 @@ fun main() {
     val utsendingsTidspunktDecider = UtsendingsTidspunktDecider(
         utsendingStart = environment.varselSendingStart,
         utsendingSlutt = environment.varselSendingSlutt,
-        timezone = environment.varslingTidssone,
+        sendingstidssone = environment.varslingTidssone,
         utsendingsmarginMinutes = environment.utsendingMarginMinutes,
         batchDelayMinutes = environment.batchDelayMinutes
     )

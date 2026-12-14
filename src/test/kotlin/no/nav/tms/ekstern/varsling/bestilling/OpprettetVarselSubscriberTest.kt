@@ -42,7 +42,7 @@ class OpprettetVarselSubscriberTest {
     private val tidspunktDecider = UtsendingsTidspunktDecider(
         utsendingStart = utsendingStart,
         utsendingSlutt = utsendingSlutt,
-        timezone = sendingTidssone,
+        sendingstidssone = sendingTidssone,
         utsendingsmarginMinutes = 15L,
         batchDelayMinutes = 60
     )

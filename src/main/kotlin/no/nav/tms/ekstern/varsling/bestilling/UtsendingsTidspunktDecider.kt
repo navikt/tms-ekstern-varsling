@@ -2,7 +2,6 @@ package no.nav.tms.ekstern.varsling.bestilling
 
 import no.nav.tms.ekstern.varsling.bestilling.LocalTimeHelper.localTimeAt
 import no.nav.tms.ekstern.varsling.bestilling.ZonedDateTimeHelper.nowAt
-import no.nav.tms.ekstern.varsling.bestilling.ZonedDateTimeHelper.nowAtUtc
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -10,12 +9,12 @@ import java.time.ZonedDateTime
 class UtsendingsTidspunktDecider(
     utsendingStart: LocalTime,
     utsendingSlutt: LocalTime,
-    timezone: ZoneId,
     utsendingsmarginMinutes: Long,
+    private val sendingstidssone: ZoneId,
     private val batchDelayMinutes: Long
 ) {
     private val utsendingsvindu = Tidsvindu(
-        timezone,
+        sendingstidssone,
         utsendingStart,
         utsendingSlutt,
         utsendingsmarginMinutes
@@ -35,9 +34,9 @@ class UtsendingsTidspunktDecider(
     }
 
     private fun alminneligBatchtidEllerNesteMulige(): ZonedDateTime {
-        return if (nowAtUtc().plusMinutes(batchDelayMinutes) in utsendingsvindu) {
-            nowAtUtc().plusMinutes(batchDelayMinutes)
-        } else if(nowAtUtc() in utsendingsvindu) {
+        return if (nowAtSendingstidssone().plusMinutes(batchDelayMinutes) in utsendingsvindu) {
+            nowAtSendingstidssone().plusMinutes(batchDelayMinutes)
+        } else if(nowAtSendingstidssone() in utsendingsvindu) {
             utsendingsvindu.nesteSlutt()
         } else {
             utsendingsvindu.nesteStart()
@@ -45,7 +44,7 @@ class UtsendingsTidspunktDecider(
     }
 
     private fun umiddelbartEllerNesteMulige(): ZonedDateTime? {
-        return if (nowAtUtc() in utsendingsvindu) {
+        return if (nowAtSendingstidssone() in utsendingsvindu) {
             null
         } else {
             utsendingsvindu.nesteStart()
@@ -53,7 +52,7 @@ class UtsendingsTidspunktDecider(
     }
 
     private fun forslagEllerNesteMulige(utsendingsforslag: ZonedDateTime): ZonedDateTime? {
-        return if (utsendingsforslag <= nowAtUtc()) {
+        return if (utsendingsforslag <= nowAtSendingstidssone()) {
             umiddelbartEllerNesteMulige()
         } else if (utsendingsforslag in utsendingsvindu) {
             utsendingsforslag
@@ -62,7 +61,9 @@ class UtsendingsTidspunktDecider(
         }
     }
 
-    private class Tidsvindu(
+    private fun nowAtSendingstidssone() = nowAt(sendingstidssone)
+
+    private inner class Tidsvindu(
         private val tidssone: ZoneId,
         private val start: LocalTime,
         private val slutt: LocalTime,
@@ -86,7 +87,7 @@ class UtsendingsTidspunktDecider(
         }
 
         fun nesteSlutt(): ZonedDateTime {
-            return nowAt(tidssone).with(sluttWithMargin)
+            return nowAtSendingstidssone().with(sluttWithMargin)
         }
 
         fun nesteStart(relativeTo: ZonedDateTime? = null): ZonedDateTime {
@@ -101,9 +102,9 @@ class UtsendingsTidspunktDecider(
                 }
             } else {
                 if (localTimeAt(tidssone) < start) {
-                    nowAt(tidssone).with(start)
+                    nowAtSendingstidssone().with(start)
                 } else {
-                    nowAt(tidssone).plusDays(1).with(start)
+                    nowAtSendingstidssone().plusDays(1).with(start)
                 }
             }
         }
