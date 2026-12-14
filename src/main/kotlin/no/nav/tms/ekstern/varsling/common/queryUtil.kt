@@ -49,6 +49,12 @@ class JsonAgg(private val jsonNode: JsonNode) {
                 ?: throw JsonAggColumnException(name)
         }
 
+        fun booleanOrNull(name: String): Boolean? {
+            return jsonNode[name.lowercase()]
+                .takeIf { it.isBoolean }
+                ?.asBoolean()
+        }
+
         fun zonedDateTime(name: String): ZonedDateTime {
             return jsonNode[name.lowercase()]
                 .takeIf { it.isTextual }
