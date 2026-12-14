@@ -192,13 +192,129 @@ class UtsendingsTidspunktDeciderTest {
 
     @Nested
     inner class `Sendingstidspunkt for varsling med utsatt sending` {
-        TODO
+        @Test
+        fun `når ønsket utsending er innenfor utsendingsvindu er utsendingstidspunkt umiddelbart (null)`() {
+            val decider = decider(
+                utsendingStart = klokkeslettMorgen,
+                utsendingSlutt = klokkeslettEttermiddag
+            )
+
+            val onsketUtsending = tidspunktDag.plusDays(7)
+
+            val utsending = decider.decideUtsendingsTidspunkt(
+                brukerinitiert = false,
+                kanBatches = false,
+                utsendingsforslag = onsketUtsending
+            )
+
+            utsending shouldBe onsketUtsending
+        }
+
+        @Test
+        fun `når ønsket utsending er utenfor utsendingsvindu er utsendingstidspunkt starten av neste vindu`() {
+            val decider = decider(
+                utsendingStart = klokkeslettMorgen,
+                utsendingSlutt = klokkeslettEttermiddag,
+                utsendingsmarginMinutes = utsendingsMargin
+            )
+
+            val onsketUtsending = tidspunktKveld.plusDays(7)
+
+            val utsending = decider.decideUtsendingsTidspunkt(
+                brukerinitiert = false,
+                kanBatches = false,
+                utsendingsforslag = onsketUtsending
+            )
+
+            utsending.shouldNotBeNull()
+            utsending shouldBe onsketUtsending.plusDays(1).with(klokkeslettMorgen)
+        }
+
+        @Test
+        fun `når ønsket utsending er innenfor marginen nær slutten av tidsvinduet, blir utsending starten av neste vindu`() {
+            val decider = decider(
+                utsendingStart = klokkeslettMorgen,
+                utsendingSlutt = klokkeslettEttermiddag,
+                utsendingsmarginMinutes = utsendingsMargin
+            )
+
+            val minutesBeforeEnd = utsendingsMargin / 2
+
+            val onsketUtsending = klokkeslettEttermiddag
+                .minusMinutes(minutesBeforeEnd)
+                .toZonedTime()
+                .plusDays(7)
+
+            val utsending = decider.decideUtsendingsTidspunkt(
+                brukerinitiert = false,
+                kanBatches = false,
+                utsendingsforslag = onsketUtsending
+            )
+
+            utsending.shouldNotBeNull()
+            utsending shouldBe onsketUtsending.plusDays(1).with(klokkeslettMorgen)
+        }
+
+        @Test
+        fun `når start- og slutt-klokkeslett er det samme regnes alle ønskede utsendinger som innenfor tidsvinduet`() {
+            val decider = decider(
+                utsendingStart = klokkeslettMorgen,
+                utsendingSlutt = klokkeslettMorgen,
+                utsendingsmarginMinutes = 720L
+            )
+
+            val onsketTidspunktDag = tidspunktDag.plusDays(7)
+            val onsketTidspunktKveld = tidspunktKveld.plusDays(7)
+            val onsketTidspunktNatt = tidspunktNatt.plusDays(7)
+
+            decider.decideUtsendingsTidspunkt(
+                brukerinitiert = false,
+                kanBatches = false,
+                utsendingsforslag = onsketTidspunktDag
+            ) shouldBe onsketTidspunktDag
+
+            decider.decideUtsendingsTidspunkt(
+                brukerinitiert = false,
+                kanBatches = false,
+                utsendingsforslag = onsketTidspunktKveld
+            ) shouldBe onsketTidspunktKveld
+
+            decider.decideUtsendingsTidspunkt(
+                brukerinitiert = false,
+                kanBatches = false,
+                utsendingsforslag = onsketTidspunktNatt
+            ) shouldBe onsketTidspunktNatt
+        }
+
+        @Test
+        fun `når ønsket utsending allerede er passert brukes nåværende tidspunkt i stedet`() {
+            val decider = decider(
+                utsendingStart = klokkeslettMorgen,
+                utsendingSlutt = klokkeslettEttermiddag
+            )
+
+            val onsketUtsending = zonedTime("12:00").minusDays(7)
+
+            setMockedNow(tidspunktDag)
+            decider.decideUtsendingsTidspunkt(
+                brukerinitiert = false,
+                kanBatches = false,
+                utsendingsforslag = onsketUtsending
+            ) shouldBe null
+
+            setMockedNow(tidspunktNatt)
+            decider.decideUtsendingsTidspunkt(
+                brukerinitiert = false,
+                kanBatches = false,
+                utsendingsforslag = onsketUtsending
+            ).shouldNotBeNull()
+        }
     }
 
-    @Nested
-    inner class `Sendingstidspunkt for batched varsling` {
-        TODO
-    }
+//    @Nested
+//    inner class `Sendingstidspunkt for batched varsling` {
+//        TODO
+//    }
 
     private fun decider(
         utsendingStart: LocalTime = klokkeslettMorgen,

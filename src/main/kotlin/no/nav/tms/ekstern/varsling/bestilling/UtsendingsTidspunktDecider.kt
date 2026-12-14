@@ -52,8 +52,10 @@ class UtsendingsTidspunktDecider(
         }
     }
 
-    private fun forslagEllerNesteMulige(utsendingsforslag: ZonedDateTime): ZonedDateTime {
-        return if (utsendingsforslag in utsendingsvindu) {
+    private fun forslagEllerNesteMulige(utsendingsforslag: ZonedDateTime): ZonedDateTime? {
+        return if (utsendingsforslag <= nowAtUtc()) {
+            umiddelbartEllerNesteMulige()
+        } else if (utsendingsforslag in utsendingsvindu) {
             utsendingsforslag
         } else {
             utsendingsvindu.nesteStart(relativeTo = utsendingsforslag)
