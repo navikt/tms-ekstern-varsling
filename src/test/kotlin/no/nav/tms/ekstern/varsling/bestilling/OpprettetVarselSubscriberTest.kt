@@ -9,7 +9,10 @@ import io.mockk.every
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import kotliquery.queryOf
+import no.nav.tms.ekstern.varsling.Kanal
+import no.nav.tms.ekstern.varsling.Produsent
 import no.nav.tms.ekstern.varsling.Sendingsstatus
+import no.nav.tms.ekstern.varsling.Varseltype
 import no.nav.tms.ekstern.varsling.common.defaultObjectMapper
 import no.nav.tms.ekstern.varsling.recordqueue.StatusOppdatertQueueRepository
 import no.nav.tms.ekstern.varsling.setup.LocalPostgresDatabase
@@ -61,6 +64,64 @@ class OpprettetVarselSubscriberTest {
         unmockkObject(VarseltekstValidation)
         unmockkObject(ZonedDateTimeHelper)
         unmockkObject(LocalTimeHelper)
+    }
+
+    @Test
+    fun `plukker opp varselOpprettet-event og oppretter varsling i kø`() {
+
+        val varselId = UUID.randomUUID().toString()
+        val varselOpprettet = innenforVindu.minusMinutes(1)
+        val mockedNow = setMockedNow(innenforVindu)
+
+        val produsent = Produsent(
+            "dev",
+            "min-side",
+            "test-app"
+        )
+
+        varselOpprettetEvent(
+            varselId = varselId,
+            ident = testFnr,
+            type = "Oppgave",
+            prefererteKanaler = listOf(Kanal.SMS),
+            smsVarslingstekst = "SMS-tekst",
+            epostVarslingstittel = "Epost-tittel",
+            epostVarslingstekst = "Epost-tekst",
+            brukerinitiert = true,
+            opprettet = varselOpprettet,
+            kanBatches = false,
+            utsettSendingTil = null,
+            produsent = produsent
+        ).let(broadcaster::broadcastJson)
+
+        val sending = repository.findSendingForVarsel(varselId)
+
+        sending.shouldNotBeNull()
+
+        sending.ident shouldBe testFnr
+        sending.status shouldBe Sendingsstatus.Venter
+        sending.eksternStatus shouldBe null
+        sending.erBatch shouldBe false
+        sending.erUtsattVarsel shouldBe false
+        sending.bestilling shouldBe null
+        sending.utsending shouldBe null
+        sending.ferdigstilt shouldBe null
+        sending.opprettet shouldBe mockedNow
+
+        sending.varsler.size shouldBe 1
+        sending.varsler.first().let { varsel ->
+            varsel.varselId shouldBe varselId
+            varsel.varseltype shouldBe Varseltype.Oppgave
+            varsel.preferertKanal shouldBe Kanal.SMS
+            varsel.smsVarslingstekst shouldBe "SMS-tekst"
+            varsel.epostVarslingstittel shouldBe "Epost-tittel"
+            varsel.epostVarslingstekst shouldBe "Epost-tekst"
+            varsel.brukerinitiert shouldBe true
+            varsel.produsent shouldBe produsent
+            varsel.aktiv shouldBe true
+            varsel.opprettet shouldBeSameTimeAs varselOpprettet
+            varsel.inaktivert shouldBe null
+        }
     }
 
     @Test
@@ -350,5 +411,9 @@ class OpprettetVarselSubscriberTest {
         every { LocalTimeHelper.localTimeAt(sendingTidssone) } returns mockedNow.toLocalTime()
 
         return mockedNow
+    }
+
+    private infix fun ZonedDateTime.shouldBeSameTimeAs(other: ZonedDateTime) {
+        (toLocalDateTime() to offset) shouldBe (other.toLocalDateTime() to other.offset)
     }
 }

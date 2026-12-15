@@ -49,7 +49,7 @@ class OpprettetVarselSubscriber(
             smsVarslingstekst = jsonMessage["eksternVarslingBestilling"]["smsVarslingstekst"].asTextOrNull(),
             epostVarslingstittel = jsonMessage["eksternVarslingBestilling"]["epostVarslingstittel"].asTextOrNull(),
             epostVarslingstekst = jsonMessage["eksternVarslingBestilling"]["epostVarslingstekst"].asTextOrNull(),
-            brukerinitiert = jsonMessage["eksternVarslingBestilling"]["brukerinitiert"].asBooleanOrNull(),
+            brukerinitiert = jsonMessage.getOrNull("brukerinitiert").asBooleanOrNull(),
             produsent = produsent,
             opprettet = jsonMessage["opprettet"].asZonedDateTime(),
             aktiv = true
@@ -103,7 +103,7 @@ class OpprettetVarselSubscriber(
         // Frem til nå har det vært mulig å sette utsettSendingTil og kanBatches samtidig
         // I fremtiden skal dette stoppes før sending, slik at en kun trenger å sjekke kanBatches
         val utsettSendingSatt = jsonMessage["eksternVarslingBestilling"]["utsettSendingTil"].isDefined()
-        val brukerinitiert = jsonMessage["eksternVarslingBestilling"]["brukerinitiert"].asBooleanOrNull() ?: false
+        val brukerinitiert = varsel.brukerinitiert ?: false
 
         if (utsettSendingSatt || brukerinitiert) { // Utsatt sending og brukerinitiert tar presedens
             return null
@@ -131,7 +131,7 @@ class OpprettetVarselSubscriber(
 
     private fun createNewEksternVarsling(varsel: Varsel, jsonMessage: JsonMessage): String {
         val utsettSendingTil = jsonMessage["eksternVarslingBestilling"]["utsettSendingTil"].asTextOrNull()?.let { ZonedDateTime.parse(it) }
-        val brukerinitiert = jsonMessage["eksternVarslingBestilling"]["brukerinitiert"].asBooleanOrNull() ?: false
+        val brukerinitiert = varsel.brukerinitiert ?: false
 
         val kanBatches = if (utsettSendingTil != null || brukerinitiert) {
             false
@@ -162,7 +162,7 @@ class OpprettetVarselSubscriber(
             status = Sendingsstatus.Venter,
             eksternStatus = null,
             bestilling = null,
-            opprettet = jsonMessage["opprettet"].asText().let(ZonedDateTime::parse)
+            opprettet = nowAtUtc()
         )
 
         log.info { "Oppretter ny varsling for varsel" }

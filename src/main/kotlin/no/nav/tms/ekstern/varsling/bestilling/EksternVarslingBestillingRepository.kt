@@ -106,7 +106,7 @@ class EksternVarslingBestillingRepository(val database: PostgresDatabase) {
                     "aktiv" to varsel.aktiv,
                     "brukerinitiert" to varsel.brukerinitiert,
                     "produsent" to varsel.produsent.toJsonb(),
-                    "opprettet" to varsel.opprettet!!,
+                    "opprettet" to varsel.opprettet,
                     "inaktivert" to varsel.inaktivert
                 )
             )

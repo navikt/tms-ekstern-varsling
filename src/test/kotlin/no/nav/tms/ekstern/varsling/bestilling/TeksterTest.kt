@@ -128,7 +128,8 @@ private fun createVarsel(
     epostVarslingstittel = epostVarslingstittel,
     epostVarslingstekst = epostVarslingstekst,
     produsent = Produsent(cluster = "cluster", namespace = "namespace", appnavn = "appnavn"),
-    aktiv = aktiv
+    aktiv = aktiv,
+    opprettet = ZonedDateTimeHelper.nowAtUtc()
 )
 
 

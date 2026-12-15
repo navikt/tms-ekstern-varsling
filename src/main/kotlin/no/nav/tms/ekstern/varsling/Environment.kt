@@ -12,7 +12,6 @@ data class Environment(
     val doknotTopic: String = getEnvVar("DOKNOTIFIKASJON_TOPIC"),
     val doknotStoppTopic: String = getEnvVar("DOKNOTIFIKASJON_STOP_TOPIC"),
     val groupId: String = getEnvVar("KAFKA_GROUP_ID"),
-    val enableBatch: Boolean = getEnvVarAsBoolean("ENABLE_BATCH"),
     val varslingTidssone: ZoneId = getEnvVar("VARSLING_TIDSSONE").let(ZoneId::of),
     val smsSendingStart: LocalTime = getEnvVar("SMS_SENDING_START").let(LocalTime::parse),
     val smsSendingEnd: LocalTime = getEnvVar("SMS_SENDING_END").let(LocalTime::parse),

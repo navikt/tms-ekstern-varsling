@@ -31,7 +31,7 @@ fun createVarsel(
     epostVarslingstekst = epostVarslingstekst,
     produsent = produsent,
     aktiv = aktiv,
-    opprettet = ZonedDateTimeHelper.nowAtUtc(),
+    opprettet = nowAtUtc(),
 )
 
 
@@ -46,6 +46,12 @@ fun varselOpprettetEvent(
     opprettet: ZonedDateTime = nowAtUtc(),
     kanBatches: Boolean? = null,
     utsettSendingTil: ZonedDateTime? = null,
+    brukerinitiert: Boolean? = null,
+    produsent: Produsent = Produsent(
+        "dev-gcp",
+        "dummy",
+        "dummy-app"
+    )
 ) = """
     {
         "type": "$type",
@@ -63,9 +69,9 @@ fun varselOpprettetEvent(
         ]
     },
         "produsent": {
-        "cluster": "dev-gcp",
-        "namespace": "dummy",
-        "appnavn": "dummy-app"
+            "cluster": "${produsent.cluster}",
+            "namespace": "${produsent.namespace}",
+            "appnavn": "${produsent.appnavn}"
     },
         "eksternVarslingBestilling": {
         "prefererteKanaler": [${
@@ -77,6 +83,7 @@ fun varselOpprettetEvent(
         "kanBatches": $kanBatches,
         "utsettSendingTil": ${utsettSendingTil?.toString().nullableTextToJson()}
     },
+        ${brukerinitiert?.let { "\"brukerinitiert\": $it," } ?: ""}
         "opprettet": "$opprettet",
         "aktivFremTil": "2024-01-01T11:11:11.111Z",
         "@event_name": "opprettet",
@@ -88,7 +95,7 @@ fun varselOpprettetEventUtenEksternVarsling(
     id: String,
     ident: String,
     type: String = "oppgave",
-    opprettet: ZonedDateTime = ZonedDateTimeHelper.nowAtUtc(),
+    opprettet: ZonedDateTime = nowAtUtc(),
 ) = """
     {
         "type": "$type",

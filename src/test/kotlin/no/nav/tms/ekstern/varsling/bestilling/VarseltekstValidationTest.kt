@@ -89,6 +89,7 @@ class VarseltekstValidationTest {
         epostVarslingstittel = "epost tittel",
         epostVarslingstekst = "epost tekst",
         produsent = Produsent("cluster", "namespace", "appnavn"),
-        aktiv = true
+        aktiv = true,
+        opprettet = ZonedDateTimeHelper.nowAtUtc()
     )
 }

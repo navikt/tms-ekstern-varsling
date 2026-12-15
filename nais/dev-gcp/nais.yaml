@@ -64,8 +64,6 @@ spec:
       value: "teamdokumenthandtering.privat-dok-notifikasjon"
     - name: DOKNOTIFIKASJON_STOP_TOPIC
       value: "teamdokumenthandtering.privat-dok-notifikasjon-stopp"
-    - name: ENABLE_BATCH
-      value: "true"
     - name: VARSLING_TIDSSONE
       value: "Europe/Oslo"
     - name: SMS_SENDING_START
@@ -79,8 +77,8 @@ spec:
     - name: BATCH_DELAY_MINUTES
       value: "60"
     - name: VARSEL_SENDING_START
-      value: "00:00:00"
+      value: "13:00:00"
     - name: VARSEL_SENDING_END
-      value: "00:00:00"
+      value: "11:00:00"
     - name: UTSENDING_MARGIN_MINUTES
-      value: "15"
+      value: "5"
