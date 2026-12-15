@@ -106,7 +106,7 @@ class OpprettetVarselSubscriberTest {
         sending.bestilling shouldBe null
         sending.utsending shouldBe null
         sending.ferdigstilt shouldBe null
-        sending.opprettet shouldBe mockedNow
+        sending.opprettet shouldBeSameInstantAs mockedNow
 
         sending.varsler.size shouldBe 1
         sending.varsler.first().let { varsel ->
@@ -119,7 +119,7 @@ class OpprettetVarselSubscriberTest {
             varsel.brukerinitiert shouldBe true
             varsel.produsent shouldBe produsent
             varsel.aktiv shouldBe true
-            varsel.opprettet shouldBeSameTimeAs varselOpprettet
+            varsel.opprettet shouldBeSameInstantAs varselOpprettet
             varsel.inaktivert shouldBe null
         }
     }
@@ -391,7 +391,7 @@ class OpprettetVarselSubscriberTest {
         utsending.shouldNotBeNull()
 
         utsending shouldBeAfter mockedNow
-        utsending.toLocalTime() shouldBe utsendingStart
+        utsending.withZoneSameInstant(sendingTidssone).toLocalTime() shouldBe utsendingStart
     }
 
     private fun localTime(time: String) = LocalTime.parse(time)
@@ -413,7 +413,7 @@ class OpprettetVarselSubscriberTest {
         return mockedNow
     }
 
-    private infix fun ZonedDateTime.shouldBeSameTimeAs(other: ZonedDateTime) {
-        (toLocalDateTime() to offset) shouldBe (other.toLocalDateTime() to other.offset)
+    private infix fun ZonedDateTime.shouldBeSameInstantAs(other: ZonedDateTime) {
+        toInstant().atZone(ZoneId.of("Z")) shouldBe other.toInstant().atZone(ZoneId.of("Z"))
     }
 }
