@@ -12,7 +12,7 @@ dependencyResolutionManagement {
         maven(url = uri("https://github-package-registry-mirror.gc.nav.no/cached/maven-release"))
         versionCatalogs {
             create("managed") {
-                from("no.nav.tms:tms-dependency-admin:20261126.18.1")
+                from("no.nav.tms:tms-dependency-admin:20261208.24.1")
             }
         }
     }
