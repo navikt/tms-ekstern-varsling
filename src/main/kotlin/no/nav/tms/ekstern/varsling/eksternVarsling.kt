@@ -35,9 +35,10 @@ data class Varsel(
     val smsVarslingstekst: String? = null,
     val epostVarslingstittel: String? = null,
     val epostVarslingstekst: String? = null,
+    val brukerinitiert: Boolean? = null,
     val produsent: Produsent,
     val aktiv: Boolean,
-    val opprettet: ZonedDateTime? = null,
+    val opprettet: ZonedDateTime,
     val inaktivert: ZonedDateTime? = null,
     @Deprecated("Bruk preferert kanal")
     val prefererteKanaler: List<Kanal> = emptyList()

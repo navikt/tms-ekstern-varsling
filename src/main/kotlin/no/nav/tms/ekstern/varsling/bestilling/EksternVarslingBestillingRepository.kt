@@ -77,6 +77,7 @@ class EksternVarslingBestillingRepository(val database: PostgresDatabase) {
                         epostVarslingstittel,
                         epostVarslingstekst,
                         aktiv,
+                        brukerinitiert,
                         produsent,
                         opprettet,
                         inaktivert
@@ -89,6 +90,7 @@ class EksternVarslingBestillingRepository(val database: PostgresDatabase) {
                         :epostVarslingstittel,
                         :epostVarslingstekst,
                         :aktiv,
+                        :brukerinitiert,
                         :produsent,
                         :opprettet,
                         :inaktivert
@@ -102,8 +104,9 @@ class EksternVarslingBestillingRepository(val database: PostgresDatabase) {
                     "epostVarslingstittel" to varsel.epostVarslingstittel,
                     "epostVarslingstekst" to varsel.epostVarslingstekst,
                     "aktiv" to varsel.aktiv,
+                    "brukerinitiert" to varsel.brukerinitiert,
                     "produsent" to varsel.produsent.toJsonb(),
-                    "opprettet" to varsel.opprettet!!,
+                    "opprettet" to varsel.opprettet,
                     "inaktivert" to varsel.inaktivert
                 )
             )
@@ -147,6 +150,7 @@ class EksternVarslingBestillingRepository(val database: PostgresDatabase) {
                         epostVarslingstittel,
                         epostVarslingstekst,
                         aktiv,
+                        brukerinitiert,
                         produsent,
                         opprettet,
                         inaktivert
@@ -159,6 +163,7 @@ class EksternVarslingBestillingRepository(val database: PostgresDatabase) {
                         :epostVarslingstittel,
                         :epostVarslingstekst,
                         :aktiv,
+                        :brukerinitiert,
                         :produsent,
                         :opprettet,
                         :inaktivert
@@ -172,6 +177,7 @@ class EksternVarslingBestillingRepository(val database: PostgresDatabase) {
                     "epostVarslingstittel" to varsel.epostVarslingstittel,
                     "epostVarslingstekst" to varsel.epostVarslingstekst,
                     "aktiv" to varsel.aktiv,
+                    "brukerinitiert" to varsel.brukerinitiert,
                     "produsent" to varsel.produsent.toJsonb(),
                     "opprettet" to varsel.opprettet,
                     "inaktivert" to varsel.inaktivert
@@ -263,6 +269,7 @@ class EksternVarslingBestillingRepository(val database: PostgresDatabase) {
                     epostVarslingstekst = varsel.stringOrNull("epostVarslingstekst"),
                     produsent = varsel.json("produsent"),
                     aktiv = varsel.boolean("aktiv"),
+                    brukerinitiert = varsel.booleanOrNull("brukerinitiert"),
                     opprettet = varsel.zonedDateTime("opprettet"),
                     inaktivert = varsel.zonedDateTimeOrNull("inaktivert")
                 )

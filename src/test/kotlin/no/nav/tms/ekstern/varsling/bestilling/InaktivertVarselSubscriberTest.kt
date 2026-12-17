@@ -9,9 +9,6 @@ import no.nav.tms.ekstern.varsling.Kanal
 import no.nav.tms.ekstern.varsling.Revarsling
 import no.nav.tms.ekstern.varsling.Sendingsstatus
 import no.nav.tms.ekstern.varsling.Tekster
-import no.nav.tms.ekstern.varsling.Varsel
-import no.nav.tms.ekstern.varsling.Varseltype
-import no.nav.tms.ekstern.varsling.bestilling.ZonedDateTimeHelper.nowAtUtc
 import no.nav.tms.ekstern.varsling.recordqueue.DoknotStopQueueRepository
 import no.nav.tms.ekstern.varsling.setup.LocalPostgresDatabase
 import no.nav.tms.ekstern.varsling.setup.TestRepository
@@ -28,7 +25,7 @@ class InaktivertVarselSubscriberTest {
     private val repository = EksternVarslingBestillingRepository(database)
     private val queueRepository = DoknotStopQueueRepository(database)
     private val broadcaster = MessageBroadcaster(
-        OpprettetVarselSubscriber(repository, mockk(relaxed = true), enableBatch = true),
+        OpprettetVarselSubscriber(repository, mockk(relaxed = true), utsendingsTidspunktDecider = mockk(relaxed = true)),
         InaktivertVarselSubscriber(repository, queueRepository)
     )
 
@@ -44,35 +41,35 @@ class InaktivertVarselSubscriberTest {
 
         broadcaster.broadcastJson(
             varselOpprettetEvent(
-                id = UUID.randomUUID().toString(),
+                varselId = UUID.randomUUID().toString(),
                 kanBatches = true,
                 ident = testFnr
             )
         )
         broadcaster.broadcastJson(
             varselOpprettetEvent(
-                id = UUID.randomUUID().toString(),
+                varselId = UUID.randomUUID().toString(),
                 kanBatches = true,
                 ident = testFnr
             )
         )
         broadcaster.broadcastJson(
             varselOpprettetEvent(
-                id = inarkivertVarselIdEn,
+                varselId = inarkivertVarselIdEn,
                 kanBatches = true,
                 ident = testFnr
             )
         )
         broadcaster.broadcastJson(
             varselOpprettetEvent(
-                id = inarkivertVarselIdTwo,
+                varselId = inarkivertVarselIdTwo,
                 kanBatches = true,
                 ident = testFnr
             )
         )
         broadcaster.broadcastJson(
             varselOpprettetEvent(
-                id = UUID.randomUUID().toString(),
+                varselId = UUID.randomUUID().toString(),
                 kanBatches = true,
                 ident = testFnr
             )

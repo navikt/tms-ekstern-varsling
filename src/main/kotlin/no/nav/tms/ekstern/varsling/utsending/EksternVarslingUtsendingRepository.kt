@@ -116,6 +116,7 @@ class EksternVarslingUtsendingRepository(val database: PostgresDatabase) {
                     epostVarslingstekst = varsel.stringOrNull("epostVarslingstekst"),
                     produsent = varsel.json("produsent"),
                     aktiv = varsel.boolean("aktiv"),
+                    brukerinitiert = varsel.booleanOrNull("brukerinitiert"),
                     opprettet = varsel.zonedDateTime("opprettet"),
                     inaktivert = varsel.zonedDateTimeOrNull("inaktivert")
                 )
